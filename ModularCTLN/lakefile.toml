@@ -1,0 +1,19 @@
+name = "modular_ctln"
+keywords = ["math"]
+defaultTargets = ["ModularCTLN"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "PerturbedCTLN"
+
+[[lean_lib]]
+name = "ModularCTLN"

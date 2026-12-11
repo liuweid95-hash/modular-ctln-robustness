@@ -1,0 +1,29 @@
+# Lean 4 / Lake build artifacts and caches
+.lake/
+ModularCTLN/.lake/
+/build/
+
+# LaTeX build intermediates
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+*.bbl
+*.blg
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# OS metadata
+.DS_Store
+
+# Local drafts, internal handoff notes, and packaging archives
+Paper5_Modular_CTLN_v0.1.tex
+Paper5_Modular_CTLN_v0.1.pdf
+Lean4_Handoff_Spec.md
+*_arxiv.tar.gz

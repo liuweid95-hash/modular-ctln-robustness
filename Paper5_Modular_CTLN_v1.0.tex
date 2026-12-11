@@ -1,0 +1,318 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=green!45!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\CU}{CU}
+\DeclareMathOperator{\supp}{supp}
+\DeclareMathOperator{\MFPT}{MFPT}
+\newcommand{\ub}{\_\hspace{0pt}}
+\newcommand{\lcode}[1]{{\small\texttt{#1}}}
+\setlength{\emergencystretch}{2em}
+
+\title{\textbf{Hierarchical and Modular Compositional Robustness for Perturbed Combinatorial Threshold-Linear Networks}}
+\author{Weida Liu\thanks{Guangzhou, China. Email: \texttt{liuweid95@gmail.com}.}}
+\date{December 2026 (v1.0)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Single-layer Combinatorial Threshold-Linear Networks (CTLNs) suffer from an intrinsic scale--robustness deadlock: excluding global spurious attractors across $n$ neurons forces the inhibition ratio $q = \delta(1-\varepsilon)/\varepsilon$ to grow with $n$, which compresses the local memory tolerance $\varepsilon/(2k-3)$ toward zero. We show that modular graph composition breaks this deadlock completely, yielding explicit, depth- and scale-independent synaptic robustness radii. First, for \emph{Modular Disjoint Union} associative memories $G = \bigsqcup_{a=1}^L K_k^{(a)}$, a tight cross-module non-edge density bound $L_{\mathrm{ne}} \ge \frac{4}{k+1}\binom{d}{2}$ yields an $L$-independent global exact-support radius $\eta_{\mathrm{comp}}(k;\varepsilon,\delta)$ and an optimal inhibition law $\delta_{\mathrm{opt}}(k,\varepsilon)$ reducing required weight precision at $k=3$ from $8.06$ bits (Paper~4 unconditional flat baseline at $n=10$) or $5.68$ bits (non-isolated linear baseline) to $3.33$ bits for arbitrary $L$. Second, for \emph{Modular Cyclic Union} central pattern generators $\CU(K_{m_1},\dots,K_{m_L})$ ($L \ge 3$, $\max m_a \le m$), we establish a generalized optimal CPG design law $\delta^*(m,\varepsilon) = \frac{2m+1}{2m-1}\varepsilon$, prove automatic Collatz--Wielandt closure for all supports $d \ge 4m-1$, achieve a zero-leftover elementary tight closure for quadruped Bound/Trot architectures $\CU(K_2,K_1,K_2,K_1)$ and arbitrary alternating rings ($L \ge 4$) at $\delta \ge \frac{5}{3}\varepsilon$, $\eta < \min(\frac{\varepsilon}{3}, 1-\varepsilon)$, and establish a normal circle-resolvent exclusion bound for uniform $\CU(K_m,K_m,K_m)$. Third, we prove an elementary $2$-block perturbed feedforward exclusion lemma and an exact $2$-term symbolic Farkas certificate covering all $3$-block feedforward chains $(1,d_2,d_3)$. Finally, overdamped Langevin SDE benchmarks corroborate that the deterministic two-phase boundaries select the dominant thermal escape exit, with modular isolation yielding a $5.01\times$--$10.66\times$ mean first-passage time enhancement and up to a $1.87\times$ Kramers barrier increase under high stress. All six formalization modules (4,458 new Lean~4.33.1 lines atop 3,345 reused Paper~4 foundation lines; 7,803 lines total) compile cleanly with 0~\texttt{sorry}, 0~warnings, and standard axioms only.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Combinatorial Threshold-Linear Networks (CTLNs)~\cite{Curto2019,Parmelee2022,Curto2024,Alvarez2026} map directed graphs $G=(V,E)$ to continuous-time competitive recurrent neural networks
+\begin{equation}
+\label{eq:ctln}
+\frac{dx}{dt} = -x + [\widetilde{W} x + \theta]_+, \qquad \widetilde{W} = W(G,\varepsilon,\delta) + \Delta W,
+\end{equation}
+where $[u]_+ = \max(u,0)$ acts coordinatewise, $\theta = \mathbf{1} \in \mathbb{R}_{>0}^n$, and the unperturbed synaptic matrix has entries $W_{ij} = -1 + \varepsilon$ if $j \to i$ in $G$, $W_{ij} = -1 - \delta$ if $j \not\to i$ ($i \neq j$), and $W_{ii} = 0$, under the legal parameter regime $\varepsilon > 0$, $\delta > 0$, and $\varepsilon < \frac{\delta}{\delta+1}$. We consider arbitrary bounded off-diagonal synaptic perturbations $\Delta W_{ii} = 0$, $\|\Delta W\|_{\max} \le \eta$, modeling analog memristive conductance drift, device mismatch, and low-bit digital quantization.
+
+In our preceding study (Paper~4~\cite{Liu2026Paper4}), we established exact local clique survival radii $\eta_{\mathrm{loc}}^{\mathrm{exact}}(\sigma) = \min(\eta_{\mathrm{pos}}(k), \eta_{\mathrm{off}}(k,r))$ with $\eta_{\mathrm{pos}}(k) = \frac{\varepsilon}{2k-3}$, alongside a fundamental \emph{single-layer scale--robustness deadlock}: on a flat $n$-neuron network, guaranteeing the global exclusion of spurious attractors (such as almost-cliques $K_d \setminus \{0 \to 1\}$) requires raising the inhibition ratio $q = \delta(1-\varepsilon)/\varepsilon$ with $n$, which in turn shrinks $\varepsilon$ and collapses $\eta_{\mathrm{pos}}(k)$. Consequently, single-layer CTLN associative memories face a finite $(q,\eta)$ ceiling that degrades rapidly with total network size.
+
+This paper resolves the scale--robustness deadlock via \emph{hierarchical and modular graph composition}. Focusing on three canonical CTLN graph operations---Disjoint Union with mutual inhibition, Modular Cyclic Union, and Feedforward Layering---we prove closed-form, depth- and scale-independent robustness theorems whose required synaptic bit-width depends solely on the single-module size $k$ (or $m$), not on the number of modules $L$ or total neuron count $n$.
+
+\paragraph{Imported Foundations vs.\ New Results.}
+To keep the attribution boundary explicit:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Imported foundations:} The CTLN dynamical system, legal parameter regime, and modular cyclic/disjoint union architectures are drawn from~\cite{Curto2019,Parmelee2022,Curto2024,Alvarez2026}. Our Lean~4 formalization reuses Paper~4's~\cite{Liu2026Paper4} four verified foundation files (\lcode{PerturbedCTLN/\allowbreak Basic.lean}, \lcode{CliqueRobustness.lean}, \lcode{GlobalPerturbedTFC.lean}, and \lcode{CycleCPGRobustness.lean}; 3,345 lines), providing positive-stability algebra (\lcode{PosStable}), local clique survival (\lcode{clique\ub hurwitz\ub bound}, \lcode{clique\ub positivity\ub bound}, \lcode{clique\ub off\ub neuron\ub negativity}), Geneson's perturbed $c_2 > 0$ bridge, Wielandt's compact-simplex Collatz--Wielandt lower bound, and exact $C_3$ Hopf witnesses.
+  \item \emph{New machine-checked results:} All theorems in Sections~\ref{sec:model1}--\ref{sec:model2}---including Lemma~\ref{lem:nonedge}, Theorems~\ref{thm:model1}--\ref{thm:model2b}, the strengthened bidirectional-non-edge $c_2$ inequality, the zero-square-root $2$-block disjoint-clique spectral exclusion, and Proposition~\ref{prop:resolvent} via a self-contained maximum-modulus/connectedness homotopy proof---are newly proved and formally verified in Lean~4.33.1 across six new modules (\lcode{ModularCTLN/}, 4,458 lines, 0~\texttt{sorry}, 0~warnings).
+  \item \emph{Numerical corroboration:} Section~\ref{sec:thermal} provides pure-Python reproducible finite-precision benchmarks and overdamped Langevin SDE simulations (\lcode{generate\ub paper5\ub data.py}) corroborating the deterministic bounds and exploring thermal escape scaling; the SDE experiments are numerical observations rather than machine-checked proofs.
+\end{itemize}
+
+\paragraph{Main Contributions.}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Model 1: Modular Disjoint Union Memories (Section~\ref{sec:model1}).} For $G = \bigsqcup_{a=1}^L K_k^{(a)}$, a tight combinatorial lower bound $L_{\mathrm{ne}} \ge \frac{4}{k+1}\binom{d}{2}$ on cross-module non-edges yields an $L$-independent global exact-support radius $\eta_{\mathrm{comp}}(k;\varepsilon,\delta)$ (Theorem~\ref{thm:model1}) and an optimal inhibition law $\delta_{\mathrm{opt}}(k,\varepsilon)$ requiring only $3.25$--$3.33$ bits for $k=3$ at any $L$.
+  \item \textbf{Model 3: Perturbed Feedforward Exclusion \& Exact Farkas Certificate (Section~\ref{sec:model3}).} We prove an elementary $2$-block perturbed feedforward exclusion lemma and an exact $2$-term symbolic Farkas identity excluding all $3$-block feedforward chains $(1,d_2,d_3)$ with an empty successor at all legal $(\varepsilon,\delta)$ and $\eta < \frac{\varepsilon}{3}$ (Theorem~\ref{thm:model3}).
+  \item \textbf{Model 2: Modular Cyclic Union CPGs \& Circle-Resolvent Bound (Section~\ref{sec:model2}).} For $\CU(K_{m_1},\dots,K_{m_L})$ ($L \ge 3$, $\max m_a \le m$), we derive the generalized optimal CPG design law $\delta^*(m,\varepsilon) = \frac{2m+1}{2m-1}\varepsilon$, prove automatic Collatz--Wielandt closure for all $d \ge 4m-1$ (Theorem~\ref{thm:model2a}), establish a zero-leftover elementary tight closure for Quadruped Bound/Trot $\CU(K_2,K_1,K_2,K_1)$ and arbitrary alternating rings ($L \ge 4$) at $\delta \ge \frac{5}{3}\varepsilon$, $\eta < \min(\frac{\varepsilon}{3}, 1-\varepsilon)$ (Theorem~\ref{thm:model2b}), and prove the normal circle-resolvent exclusion bound for uniform $\CU(K_m,K_m,K_m)$ (Proposition~\ref{prop:resolvent}).
+  \item \textbf{Thermal Noise SDE Bridge (Section~\ref{sec:thermal}).} Pure-Python benchmarks of the overdamped Langevin SDE corroborate that our deterministic two-phase boundaries select the dominant thermal escape exit, producing a $5.01\times$--$10.66\times$ $\MFPT$ gain and up to a $1.87\times$ Kramers barrier enhancement under modular isolation.
+\end{enumerate}
+
+\section{Model 1: Breaking the Scale Deadlock via Modular Disjoint Union}
+\label{sec:model1}
+
+Let $G = \bigsqcup_{a=1}^L K_k^{(a)}$ be the disjoint union of $L \ge 1$ cliques of size $k \ge 2$ on $n = Lk$ vertices, where all cross-module pairs are non-edges (carrying strong inhibition $-1-\delta$).
+
+\begin{lemma}[Cross-Module Non-Edge Density]
+\label{lem:nonedge}
+Let $\sigma \subseteq V$ intersect $s \ge 2$ modules with block sizes $1 \le d_a \le k$ and total size $d = \sum_{a=1}^s d_a$. Then the number of ordered cross-module non-edges $L_{\mathrm{ne}} = d^2 - \sum_{a=1}^s d_a^2$ satisfies
+\begin{equation}
+\label{eq:nonedge_bound}
+L_{\mathrm{ne}} \ge \frac{2d(d-1)}{k+1} = \frac{4}{k+1}\binom{d}{2},
+\end{equation}
+with equality attained precisely at $d = k+1$ (one full clique $K_k$ plus one external vertex).
+\end{lemma}
+
+\begin{proof}
+If $d \le k+1$, then since $s \ge 2$, every block satisfies $d_a \le d-1$, so $\sum d_a^2 \le (d-1)^2 + 1^2 = d^2 - 2d + 2$, giving $L_{\mathrm{ne}} \ge 2(d-1) \ge \frac{2d(d-1)}{k+1}$. If $d \ge k+2$, then $d_a \le k$ implies $\sum d_a^2 \le k d$, whence $L_{\mathrm{ne}} \ge d(d-k)$. Since $(k+1)(d-k) - 2(d-1) = (k-1)(d - k - 2) \ge 0$, \eqref{eq:nonedge_bound} holds in all cases.
+\end{proof}
+
+\begin{theorem}[$L$-Independent Global Memory Robustness]
+\label{thm:model1}
+For $G = \bigsqcup_{a=1}^L K_k^{(a)}$ ($k \ge 2$, arbitrary $L \ge 1$) and legal $(\varepsilon,\delta)$ with $q = \frac{\delta(1-\varepsilon)}{\varepsilon} > \frac{k-1}{2} - \frac{k-3}{4}\varepsilon$, define
+\begin{equation}
+\eta_{\mathrm{comp}}(k;\varepsilon,\delta) := \min\!\left(\frac{\varepsilon}{2k-3},\; \eta_{\mathrm{cross}}(k;\varepsilon,\delta)\right),
+\end{equation}
+where $\eta_{\mathrm{cross}}(k;\varepsilon,\delta)$ is the unique positive root in $(0, 1-\varepsilon)$ of
+\begin{equation}
+\label{eq:eta_cross}
+\frac{(\delta+\varepsilon)(1-\varepsilon-\eta)}{\varepsilon+\eta} = \frac{k+1}{4}\,(2-\varepsilon-\eta).
+\end{equation}
+Then for every perturbation $\|\Delta W\|_{\max} \le \eta < \eta_{\mathrm{comp}}(k;\varepsilon,\delta)$ ($\Delta W_{ii} = 0$):
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every module clique $K_k^{(a)}$ ($a=1,\dots,L$) survives as an asymptotically stable fixed point with full support.
+  \item No subset $\sigma$ spanning $s \ge 2$ modules admits a linearly stable fixed point.
+\end{enumerate}
+Moreover, whenever $1 - \varepsilon - \frac{\varepsilon}{2k-3} > 0$, matching $\eta_{\mathrm{cross}} = \frac{\varepsilon}{2k-3}$ yields the optimal inhibition law
+\begin{equation}
+\delta_{\mathrm{opt}}(k,\varepsilon) = \frac{k+1}{4}\cdot\frac{\left(2-\varepsilon-\frac{\varepsilon}{2k-3}\right)\left(\varepsilon+\frac{\varepsilon}{2k-3}\right)}{1-\varepsilon-\frac{\varepsilon}{2k-3}} - \varepsilon.
+\end{equation}
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Each module clique $K_k^{(a)}$ has external non-edge count $r = k$, so Paper~4 Theorem~2.1 guarantees Hurwitz stability, positivity, and off-neuron negativity whenever $\eta < \min(\frac{\varepsilon}{2k-3}, \delta)$ (and $\eta < \eta_{\mathrm{cross}}$ enforces $\eta < \delta$ as well as $1-\varepsilon-\eta > 0$). For any cross-module subset $\sigma$ ($s \ge 2$), substituting Lemma~\ref{lem:nonedge} into the perturbed $c_2 > 0$ principal-minor inequality from Paper~4 replaces the size-dependent factor $\binom{d}{2}/L_{\mathrm{ne}}$ by the $L$- and $d$-independent constant $(k+1)/4$, yielding \eqref{eq:eta_cross} and ruling out positive stability of $(I - \widetilde{W}_\sigma)$ (note that symmetric cross-module supports may still possess unstable saddle fixed points, which are dynamically irrelevant; it is precisely linear stability / spurious attractors that $c_2 \le 0$ rules out).
+\end{proof}
+
+\begin{remark}[Dual Baseline Comparison Against Paper~4]
+\label{rem:dual_baseline}
+To ensure strict comparability with Paper~4~\cite{Liu2026Paper4} at $k=3$, $\delta=0.50$, we report both flat single-layer baselines at $n=10$ (computed with \texttt{generate\_paper5\_data.py}):
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Unconditional full-subset baseline (Paper~4 Theorem~3.5):} $\eta^* = 0.00281$ ($8.06$ bits) at $n=10$ ($q_{\mathrm{opt}} = 58.84$), collapsing to $\eta^* = 0.00066$ ($10.15$ bits) at $n=20$ and $0$ at $n=50$. Modular Disjoint Union achieves $\eta^* = 0.07460$ at $q_{\mathrm{opt}} = 1.73$ ($3.33$ bits) for \emph{any} $L$, a $26.6\times$ gain ($4.73$ bits saved at $n=10$).
+  \item \textbf{Non-isolated linear $c_2$ baseline (Paper~4 Theorem~3.4):} Even under the tighter linear-scaling baseline excluding isolated-vertex subsets, $n=10$ peaks at $\eta^* = 0.01465$ ($q_{\mathrm{opt}} = 10.87$, $5.68$ bits), so Modular Disjoint Union still delivers a $5.1\times$ tolerance gain ($2.35$ bits saved) with zero degradation as $L \to \infty$.
+\end{itemize}
+\end{remark}
+
+\begin{table}[ht]
+\centering
+\caption{Model~1 closed-form compositional radii and weight bit-widths at $\varepsilon = 0.25$ (independent of $L$).}
+\label{tab:model1}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Clique size $k$ & $\eta_{\mathrm{pos}}(k)$ & $\eta_{\mathrm{cross}}(\delta{=}0.50)$ & Bits ($\delta{=}0.50$) & $\delta_{\mathrm{opt}}(k,0.25)$ & Optimal bits \\
+\midrule
+2 & 0.25000 & 0.13197 & 2.51 & 0.8750 & 1.91 \\
+3 & 0.08333 & 0.05700 & 3.72 & 0.5833 & 3.25 \\
+4 & 0.05000 & 0.00597 & 6.97 & 0.6607 & 4.05 \\
+5 & 0.03571 & 0.00000 & $\infty$ & 0.7786 & 4.64 \\
+6 & 0.02778 & 0.00000 & $\infty$ & 0.9092 & 5.10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Model 3: Perturbed Feedforward Exclusion and Exact Farkas Certificate}
+\label{sec:model3}
+
+We next establish two purely elementary exclusion lemmas for perturbed feedforward blocks that serve both as standalone layered-network guarantees and as the algebraic engine closing Model~2.
+
+\begin{theorem}[$2$-Block Feedforward Exclusion and $3$-Block Symbolic Farkas Certificate]
+\label{thm:model3}
+Let $(\varepsilon,\delta)$ be legal and $\|\Delta W\|_{\max} \le \eta$ ($\Delta W_{ii}=0$, $\eta \ge 0$).
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{($2$-Block Feedforward Exclusion.)} Suppose $\sigma = \sigma_1 \sqcup \sigma_2$ where $\sigma_2$ is a clique of size $d_2 \ge 1$, every vertex in $\sigma_1$ projects to every vertex in $\sigma_2$, and there are no back-edges from $\sigma_2$ to $\sigma_1$. If $\eta < \min\!\left(\frac{\varepsilon}{2d_1-1},\,\delta\right)$, then $\sigma$ admits no positive fixed point.
+  \item \textbf{($3$-Block Chain Farkas Identity.)} Suppose $\sigma = \sigma_1 \sqcup \sigma_2 \sqcup \sigma_3$ is a $3$-block feedforward chain with $|\sigma_1| = 1$, $d_2, d_3 \ge 1$ ($\sigma_2,\sigma_3$ cliques, $\sigma_1 \to \sigma_2 \to \sigma_3$, all other cross-block pairs non-edges), and there exists an external off-neuron $v \notin \sigma$ receiving edges from $\sigma_3$ and non-edges from $\sigma_1 \cup \sigma_2$. Then for \emph{all} legal $(\varepsilon,\delta)$ and $\eta < \frac{\varepsilon}{3}$, $\sigma$ cannot be an invasion-free positive fixed-point support (in particular, it cannot support a stable fixed point).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For (1), averaging the fixed-point equation $x_i + \sum_{j \neq i}(-\widetilde{W}_{ij})x_j = 1$ over $\sigma_2$ gives $1 \le S - (\varepsilon-\eta)(S_1 + \frac{d_2-1}{d_2}S_2)$, while averaging over $\sigma_1$ gives $1 \ge S - (\varepsilon+\eta)\frac{d_1-1}{d_1}S_1 + (\delta-\eta)S_2$. Subtracting yields $0 \le \frac{(2d_1-1)\eta - \varepsilon}{d_1} S_1 - \big((\delta-\eta) + (\varepsilon-\eta)\frac{d_2-1}{d_2}\big)S_2 < 0$, a contradiction.
+
+For (2), let $S_a = \sum_{i \in \sigma_a} x_i > 0$ and $S = S_1+S_2+S_3$. The vertex in $\sigma_1$ satisfies $L_1 := S + (\delta-\eta)(S_2+S_3) \le 1$; averaging over $\sigma_2$ yields $1 \le U_2 := S - (\varepsilon-\eta)S_1 + (\delta+\eta)S_3$; and off-neuron stability at $v$ yields $1 \le U_{\mathrm{off}} := S + (\delta+\eta)(S_1+S_2) - (\varepsilon-\eta)S_3$. Forming the nonnegative Farkas combination with weights $w_1 = \delta+\varepsilon-2\eta > 0$ and $w_2 = 2\eta \ge 0$ cancels $S_3$ identically:
+\begin{equation}
+\label{eq:farkas}
+0 \le (\delta+\varepsilon-2\eta)(U_2 - L_1) + 2\eta(U_{\mathrm{off}} - L_1)
+= (\delta+\varepsilon)(3\eta-\varepsilon)S_1 + (-\delta^2 - \delta\varepsilon + 3\eta\delta + \eta\varepsilon + 2\eta^2)S_2.
+\end{equation}
+Because $\eta < \frac{\varepsilon}{3}$ and $\varepsilon < \delta$, both coefficients are strictly negative: $3\eta-\varepsilon < 0$ and $-\delta^2-\delta\varepsilon+3\eta\delta+\eta\varepsilon+2\eta^2 < -\delta^2 + \frac{5}{9}\varepsilon^2 < 0$, contradicting $S_1, S_2 > 0$.
+\end{proof}
+
+\section{Model 2: Modular Cyclic Union CPGs and Zero-Leftover Tight Closure}
+\label{sec:model2}
+
+Let $G = \CU(K_{m_1},\dots,K_{m_L})$ ($L \ge 3$, $1 \le m_a \le m$) be the cyclic union of clique modules, where vertices in $K_{m_a}$ excite all vertices in $K_{m_a}$ and $K_{m_{a+1}}$ (indices mod $L$). Such architectures model multi-phase biological central pattern generators (CPGs), including quadruped Bound and Trot gaits $\CU(K_2,K_1,K_2,K_1)$~\cite{Parmelee2022,Alvarez2026}.
+
+\begin{theorem}[Universal $L$-Independent CPG Exclusion \& Collatz--Wielandt Closure]
+\label{thm:model2a}
+For $G = \CU(K_{m_1},\dots,K_{m_L})$ ($L \ge 3$, $1 \le m_a \le m$) and legal $(\varepsilon,\delta)$ with $0 \le \eta$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every single-module support and every $2$-module support is excluded as a stable fixed-point support for $\eta < \min\!\left(\frac{\varepsilon}{2m-1},\, \delta\right)$ (in particular, for $\eta < \min\!\left(\frac{\varepsilon}{2m-1},\, \frac{\delta-\varepsilon}{2},\, 1-\varepsilon\right)$).
+  \item Every support $\sigma$ of cardinality $d \ge 4m - 1$ has maximum in-degree $\Delta_{\mathrm{in}}(\sigma) \le 2m - 1$ and is automatically excluded from positive stability by Collatz--Wielandt row-sum bounds whenever $\delta \ge \delta^*(m,\varepsilon)$ and $\eta < \min\!\left(\frac{\varepsilon}{2m-1},\, 1-\varepsilon\right)$, where
+  \begin{equation}
+  \label{eq:delta_star}
+  \delta^*(m,\varepsilon) := \frac{2m+1}{2m-1}\,\varepsilon.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+Note that the competitiveness requirement $\eta < 1 - \varepsilon$ in Theorem~\ref{thm:model2a}(2) (and Theorem~\ref{thm:model2b} below) is automatically redundant whenever $\varepsilon \le \frac{2m-1}{2m}$ (for $m=2$, $\varepsilon \le \frac{3}{4}$), and in particular at all legal $(\varepsilon,\delta)$ satisfying $\delta = \delta^*(m,\varepsilon)$ (since legality forces $\varepsilon < \frac{2m+1}{4m} \le \frac{2m-1}{2m}$ for $m \ge 2$). Note also that $\delta^*(1,\varepsilon) = 3\varepsilon$ recovers Paper~4's optimal $C_k$ design law, while $m=2$ yields $\delta^*(2,\varepsilon) = \frac{5}{3}\varepsilon$ and $m=3$ yields $\delta^*(3,\varepsilon) = \frac{7}{5}\varepsilon$. Both branches of $\min(\frac{\varepsilon}{2m-1}, \frac{\delta-\varepsilon}{2})$ are tight: single-module $K_m$ survival hits $\frac{\varepsilon}{2m-1}$ (via a single-module adversarial perturbation in $\CU$) and an induced directed $3$-cycle $C_3$ hits the Hopf threshold $\frac{\delta-\varepsilon}{2}$ (Paper~4 Theorem~4.1).
+
+\begin{theorem}[Zero-Leftover Elementary Tight Closure for Quadruped Bound/Trot]
+\label{thm:model2b}
+Let $G = \CU(K_{m_1},\dots,K_{m_L})$ with $L \ge 4$, $m_a \in \{1,2\}$, and no two adjacent $K_2$ modules (in particular, the quadruped Bound/Trot network $\CU(K_2,K_1,K_2,K_1)$ on $n=6$ neurons and its arbitrary $L$-module extensions). If $\delta \ge \frac{5}{3}\varepsilon$ and $0 \le \eta < \min\!\left(\frac{\varepsilon}{3},\, 1-\varepsilon\right)$, then \emph{no} nonempty subset $\sigma \subseteq V$ admits a linearly stable fixed point. Consequently, every trajectory avoids fixed-point lockup (dynamic CPG behavior) with zero leftover configurations and a purely elementary proof.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+Because no two $K_2$ modules are adjacent, every vertex in $G$ has in-degree $\Delta_{\mathrm{in}}(G) \le 2$, so the Collatz--Wielandt lower bound from Paper~4 immediately closes every support of size $d \ge 5$ (even sharper than the general $d \ge 7$ bound of Theorem~\ref{thm:model2a}(2)). Supports of size $d \in \{1,2\}$ lie in at most two modules and are closed by Theorem~\ref{thm:model2a}(1) (using $2$-block feedforward exclusion for adjacent modules and a zero-square-root $2\times 2$ quotient singular-value/homotopy proof for non-adjacent disjoint cliques). For $d=3$, either every occupied module has size $\le 1$ (giving $\Delta_{\mathrm{in}}(\sigma) \le 1$, closed by Collatz--Wielandt) or $\sigma$ occupies at most two modules (closed by Theorem~\ref{thm:model2a}(1)). Finally, for $d=4$, excluding all-singleton supports ($\Delta_{\mathrm{in}}(\sigma) \le 1$) and $2$-module $(2,2)$ supports leaves only $3$-module supports of partition $(1,2,1)$: if the three modules are not consecutive on the $L$-ring ($L \ge 4$), $\sigma$ contains at least $B \ge 2$ bidirectional non-edge pairs and $L_{\mathrm{ne}} \ge 7$ ordered non-edges, closed by the strengthened bidirectional-$c_2$ inequality; if they are consecutive, the alternating condition forces the pattern $(1,2,1)$ with an empty $4$th successor module, which is closed directly by the exact $3$-block Farkas certificate \eqref{eq:farkas}.
+\end{proof}
+
+\begin{proposition}[Normal Circle-Resolvent for Uniform $\CU(K_m,K_m,K_m)$]
+\label{prop:resolvent}
+For the uniform $3$-module cyclic union $\CU(K_m,K_m,K_m)$ ($m \ge 1$) on full support $d=3m$, the unperturbed matrix $A_0 = I - W$ is block-circulant (normal) with complex-conjugate non-principal eigenvalues $\lambda_{2,3}(A_0)$ satisfying
+\begin{equation}
+\label{eq:cu3_re}
+\operatorname{Re}\!\big(\lambda_{2,3}(A_0)\big) = -\frac{m\delta + (m-2)\varepsilon}{2}.
+\end{equation}
+Consequently, for any perturbation $\|\Delta W\|_{\max} \le \eta$ ($\Delta W_{ii} = 0$, $\eta \ge 0$) with
+\begin{equation}
+\label{eq:cu3_resolvent}
+\eta < \frac{m\delta + (m-2)\varepsilon}{2(3m-1)},
+\end{equation}
+the perturbed matrix $A_0 - \Delta W$ retains an eigenvalue in the open left half-plane and is not positively stable. Moreover, whenever $m \ge 2$ and $\delta \ge \delta^*(m,\varepsilon)$, the right-hand side of \eqref{eq:cu3_resolvent} dominates $\frac{\varepsilon}{2m-1}$, with exact equality at $m=2$, $\delta = \frac{5}{3}\varepsilon$.
+\end{proposition}
+
+\section{Numerical Benchmarks and Thermal Noise SDE Bridge}
+\label{sec:thermal}
+
+All numerical experiments were executed in pure Python (deterministic seed $2026$, zero external dependencies; script \texttt{generate\_paper5\_data.py}), producing the seven PGFPlots tables in \texttt{data/*.dat} and four standalone vector figures in \texttt{figures/*.svg}.
+
+\begin{figure}[ht]
+\centering
+\caption{Summary of pure-Python numerical benchmarks (\lcode{generate\ub paper5\ub data.py}, seed~$2026$; vector assets in \lcode{figures/fig1\ub scale\ub deadlock.svg} through \lcode{fig4\ub thermal\ub escape.svg} and data tables in \lcode{data/*.dat}).}
+\label{fig:summary}
+\small
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{11.5cm}@{}}
+\toprule
+Experiment & Reproducible Quantitative Findings \\
+\midrule
+Exp~1 (Model~1) & $k=3,\delta=0.50$: Modular Disjoint Union peaks at $\eta^*=0.07460$ ($q_{\mathrm{opt}}=1.73$, $3.33$ bits) for any $L$, vs.\ Paper~4 Thm~3.4 linear baseline $0.01465$ ($5.68$ bits, $5.1\times$) and Thm~3.5 full baseline $0.00281$ ($8.06$ bits, $26.6\times$) at $n=10$. \\
+Exp~2 (Model~2) & Generalized optimal law at $\varepsilon=0.25$: $m=1 \Rightarrow \delta^*/\varepsilon=3.000$ ($1.81$ bits); $m=2 \Rightarrow 1.667$ ($3.09$ bits); $m=3 \Rightarrow 1.400$ ($3.75$ bits). \\
+Exp~3 (Quadruped) & Bound/Trot ($n=6$) and Extended ($n=9$) match at $3$-bit quantization (oscillation amplitude $0.5013$ vs.\ $0.5014$ at $\delta=\frac{5}{3}\varepsilon$) and exhibit $L$-independent oscillation survival under analog RRAM Gaussian conductance noise $\sigma \in [0, 0.12]$ ($25$ trials/pt). \\
+Exp~4 (Thermal SDE) & Overdamped Langevin SDE ($T=0.005$, $300$ trials/pt): $r=3$ modular isolation exhibits on-neuron collapse ($50.4\% \to 98.6\%$) vs.\ $r=1$ boundary off-neuron invasion ($99.0\% \to 100.0\%$), with $5.01\times$--$10.66\times$ $\MFPT$ gain ($8.09\times$--$10.66\times$ for $\eta > 0$) and up to $1.87\times$ Kramers barrier $\Delta V$ enhancement at $\eta = 0.80\,\eta_{\mathrm{loc}}$. \\
+\bottomrule
+\end{tabular}
+\end{figure}
+
+To bridge our deterministic bounds toward stochastic thermodynamics (Paper~6), we integrate the overdamped Langevin SDE
+\begin{equation}
+\label{eq:sde}
+dx_t = \big(-x_t + [\widetilde{W} x_t + \mathbf{1}]_+\big)\,dt + \sqrt{2T}\,dB_t
+\end{equation}
+around an active $3$-clique memory ($k=3, \varepsilon=0.25, \delta=0.50$) under worst-case perturbation $\eta/\eta_{\mathrm{loc}} \in \{0, 0.25, 0.50, 0.75, 0.85\}$ for both an isolated modular clique ($r=3$, $\eta_{\mathrm{loc}} = 0.08333$) and a flat-network boundary clique ($r=1$, $\eta_{\mathrm{loc}} = 0.04473$). Across all stress levels ($T=0.005$, $300$ trials/pt), the deterministic phase boundary predicts the dominant thermal exit channel: $r=3$ escapes predominantly via on-neuron collapse ($50.4\% \to 98.6\%$) whereas $r=1$ escapes via off-neuron invasion ($99.0\% \to 100.0\%$), yielding a $5.01\times$--$10.66\times$ $\MFPT$ enhancement. Fitting $\ln \MFPT \approx \Delta V / T + c$ across $T \in [0.0025, 0.0075]$ corroborates Kramers scaling with higher effective quasipotential barrier under modular isolation ($\Delta V = 0.00354$, $R^2=0.9494$ vs.\ $\Delta V = 0.00294$, $R^2=0.9522$ at $\eta = 0.50\,\eta_{\mathrm{loc}}$; rising to a $1.87\times$ barrier ratio $\Delta V = 0.00304$, $R^2=0.9266$ vs.\ $\Delta V = 0.00163$, $R^2=0.8750$ at high stress $\eta = 0.80\,\eta_{\mathrm{loc}}$).
+
+\section{Lean 4.33.1 Machine-Checked Formalization}
+\label{sec:lean}
+
+Continuing the machine-checked methodology of Paper~4 (\texttt{leanprover/lean4:v4.33.1}, Mathlib \texttt{v4.33.1}, commit \texttt{0df444a360ea}), all theorems in Sections~\ref{sec:model1}--\ref{sec:model2}---including the optional circle-resolvent Proposition~\ref{prop:resolvent}---have been formally proved in Lean~4 across six new modular files under \texttt{ModularCTLN/}, reusing Paper~4's four foundation modules under \texttt{PerturbedCTLN/}.
+
+\paragraph{Verification and Axiom Audit.}
+Running \texttt{lake build --no-ansi} inside \texttt{ModularCTLN/} completes cleanly across all \textbf{3,405 build jobs} with \textbf{0 errors, 0 warnings, and 0~\texttt{sorry}} (and zero occurrences of \texttt{admit}, custom \texttt{axiom}, or linter/\texttt{maxHeartbeats} overrides across all 7,803 lines). The root file \texttt{ModularCTLN.lean} executes \texttt{\#print axioms} on all 18 headline theorems and key lemmas:
+\begin{quote}\footnotesize\raggedright\ttfamily
+full\ub c2\ub bound, cross\ub module\ub nonedge\ub lower\ub bound, disjoint\ub union\ub global\ub robustness, disjoint\ub union\ub optimal\ub delta\ub eq, two\ub block\ub feedforward\ub excl, three\ub block\ub chain\ub farkas\ub excl, cu\ub single\ub module\ub excl, two\ub disjoint\ub cliques\ub not\ub posStable, cu\ub two\ub module\ub excl, cu\ub large\ub support\ub cw\ub excl, generalized\ub cpg\ub optimal\ub law, quadruped\ub bound\ub trot\ub global\ub cpg, quadruped\ub bound\ub trot\ub n6\ub global\ub cpg, uniformCU3Eig2\ub re, uniformCU3\ub resolvent\ub dominates\ub mod\ub bound, uniformCU3\ub resolvent\ub exact\ub m2, uniformCU3\ub circle\ub resolvent\ub lb, uniformCU3\ub normal\ub resolvent\ub excl.
+\end{quote}
+Every audited declaration depends exclusively on Lean's three standard axioms \lcode{[propext, Classical.choice, Quot.sound]}.
+
+\paragraph{Notable Proof Engineering Highlights.}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Zero-square-root $2$-block disjoint-clique spectral exclusion} (\lcode{CyclicUnionCPG.lean}): For non-adjacent modules in $\CU$, \lcode{two\ub disjoint\ub cliques\ub not\ub posStable} proves $\|A_0 v\|_2^2 \ge \varepsilon^2 \|v\|_2^2$ via an exact $2\times 2$ quotient-quadratic discriminant factorization, derives $\det(A_0) < 0$ by explicit block-basis reduction, and closes via 1D determinant homotopy (Intermediate Value Theorem) without spectral-radius libraries.
+  \item \emph{Contour-free maximum-modulus root homotopy} (\lcode{NormalResolvent.lean}): Proposition~\ref{prop:resolvent} is proved via a 3-point DFT Parseval decomposition of the block-circulant resolvent (\lcode{uniformCU3\ub circle\ub resolvent\ub lb}) paired with a self-contained root-persistence lemma (\lcode{charpoly\ub root\ub ball\ub homotopy}) built solely from Mathlib's maximum modulus principle and connectedness of $[0,1]$, avoiding complex contour integration entirely.
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Lean~4.33.1 + Mathlib~\texttt{v4.33.1} formalization modules and verification summary (\texttt{lake build --no-ansi}: 3,405 jobs, 0 errors, 0 warnings, 0~\texttt{sorry}). ``Standard'' denotes \texttt{[propext, Classical.choice, Quot.sound]}.}
+\label{tab:lean}
+\footnotesize
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{5.5cm}rcc@{}}
+\toprule
+Module & Core Theorem(s) / Role & Lines & \texttt{sorry} & Axioms \\
+\midrule
+\texttt{ModularBasic.lean} & Block ops ($\bigsqcup$, $\CU$), \texttt{full\ub c2\ub bound} & 638 & 0 & Standard \\
+\texttt{DisjointUnionMemory.lean} & Lemma~\ref{lem:nonedge}, Theorem~\ref{thm:model1} & 462 & 0 & Standard \\
+\texttt{FeedforwardExclusion.lean} & Theorem~\ref{thm:model3} (2-block \& Farkas \eqref{eq:farkas}) & 471 & 0 & Standard \\
+\texttt{CyclicUnionCPG.lean} & Theorem~\ref{thm:model2a} (2-clique \& CW $d \ge 4m-1$) & 985 & 0 & Standard \\
+\texttt{QuadrupedTightClosure.lean} & Theorem~\ref{thm:model2b} ($\delta^*(m,\varepsilon)$, Bound/Trot $n=6$) & 855 & 0 & Standard \\
+\texttt{NormalResolvent.lean} & Proposition~\ref{prop:resolvent} (DFT + max-modulus homotopy) & 1,010 & 0 & Standard \\
+\texttt{ModularCTLN.lean} & Root export \& 18-theorem \texttt{\#print axioms} audit & 37 & 0 & Standard \\
+\midrule
+\textbf{Paper~5 Subtotal (\texttt{ModularCTLN})} & \textbf{All 6 modules + root} & \textbf{4,458} & \textbf{0} & \textbf{Standard} \\
+\texttt{PerturbedCTLN/} (Paper~4 reuse) & 4 foundation modules + root~\cite{Liu2026Paper4} & 3,345 & 0 & Standard \\
+\midrule
+\textbf{Total Verified Codebase} & \textbf{12 Lean files, 3,405 build jobs} & \textbf{7,803} & \textbf{0} & \textbf{Standard} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Limitations, and Open Problems}
+\label{sec:discussion}
+
+Modular graph composition resolves the single-layer CTLN scale--robustness deadlock: synaptic precision requirements decouple from total network size $n$ and depth $L$, depending strictly on the local module size $k$ or $m$. Three limitations frame our next steps:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Regular block topologies.} Our closed-form theorems target structured modular operations (Disjoint Union, Cyclic Union, and Feedforward Layering). Extending $L$-independent bounds to sparse, irregular, or cross-layer feedback inter-module couplings remains open.
+  \item \textbf{Discrete quantization grid alignment vs.\ worst-case optimality.} In Exp~3 at ultra-low $2$-bit precision, residual oscillation amplitudes depend on how specific quantized weight values align with the discrete grid; $\delta^*(m,\varepsilon) = \frac{2m+1}{2m-1}\varepsilon$ represents the worst-case adversarial optimum over all bounded perturbations $\|\Delta W\|_{\max} \le \eta$, rather than a guarantee for every individual coarse quantizer grid.
+  \item \textbf{Stochastic quasipotential theory.} Section~\ref{sec:thermal} provides a numerical Langevin SDE benchmark linking deterministic phase boundaries to thermal escape pathways and Kramers scaling. A rigorous analytical derivation of the non-equilibrium Freidlin--Wentzell quasipotential for piecewise-linear non-gradient CTLNs is deferred to Paper~6.
+\end{enumerate}
+
+\section*{Data and Code Availability}
+The complete Lean~4.33.1 + Mathlib~\texttt{v4.33.1} formalization (\lcode{ModularCTLN/}, 7,803 lines total), pure-Python benchmark and figure generator (\lcode{generate\ub paper5\ub data.py}, seed~$2026$), generated datasets (\lcode{data/*.dat}), standalone vector figures (\lcode{figures/*.svg}), and LaTeX source are released under the MIT License at \url{https://github.com/liuweid95-hash/modular-ctln-robustness}. (Permanent Zenodo archive DOI to be added upon \texttt{v1.0.0} release archiving.)
+
+\begin{thebibliography}{9}
+\bibitem{Curto2019}
+C.~Curto, J.~Geneson, and K.~Morrison, ``Fixed points of competitive threshold-linear networks,'' \emph{Neural Computation}, vol.~31, no.~1, pp.~94--155, 2019.
+
+\bibitem{Parmelee2022}
+C.~Parmelee, J.~L.~Alvarez, C.~Curto, and K.~Morrison, ``Sequential attractors in combinatorial threshold-linear networks,'' \emph{SIAM Journal on Applied Dynamical Systems}, vol.~21, no.~2, pp.~1597--1630, 2022.
+
+\bibitem{Curto2024}
+C.~Curto, J.~Geneson, and K.~Morrison, ``Stability of fixed points in combinatorial threshold-linear networks,'' \emph{Advances in Applied Mathematics}, vol.~154, 102652, 2024.
+
+\bibitem{Alvarez2026}
+J.~L.~Alvarez, K.~Morrison, and C.~Curto, ``Encoding quadruped locomotion and counters in combinatorial threshold-linear networks,'' \emph{Neural Computation}, vol.~38, no.~3, pp.~257--291, 2026.
+
+\bibitem{Liu2026Paper4}
+W.~Liu, ``Global robust stability radii and quantization bounds for perturbed combinatorial threshold-linear networks,'' Manuscript v1.0, Dec.\ 2026, Zenodo \href{https://doi.org/10.5281/zenodo.25090479}{doi:10.5281/zenodo.25090479}.
+\end{thebibliography}
+
+\end{document}
