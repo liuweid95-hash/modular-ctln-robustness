@@ -1,13 +1,15 @@
 # Modular CTLN: Hierarchical and Modular Compositional Robustness
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25098631.svg)](https://doi.org/10.5281/zenodo.25098631)
+
 Companion Lean 4 (`v4.33.1` + Mathlib `v4.33.1`) formalization, pure-Python reproducible numerical benchmarks, datasets, standalone vector figures, and LaTeX manuscript for:
 
 > **Weida Liu**, *Hierarchical and Modular Compositional Robustness for Perturbed Combinatorial Threshold-Linear Networks* (v1.0, December 2026).
 
 - **Manuscript (LaTeX source)**: [`Paper5_Modular_CTLN_v1.0.tex`](Paper5_Modular_CTLN_v1.0.tex)
 - **Manuscript (compiled PDF)**: [`Paper5_Modular_CTLN_v1.0.pdf`](Paper5_Modular_CTLN_v1.0.pdf)
-- **GitHub Repository**: [`https://github.com/liuweid95-hash/modular-ctln-robustness`](https://github.com/liuweid95-hash/modular-ctln-robustness)
-- **Zenodo Archive**: *DOI to be synced upon `v1.0.0` release archiving*
+- **GitHub Repository**: [`https://github.com/liuweid95-hash/modular-ctln-robustness`](https://github.com/liuweid95-hash/modular-ctln-robustness) (Release [`v1.0.0`](https://github.com/liuweid95-hash/modular-ctln-robustness/releases/tag/v1.0.0))
+- **Zenodo Archive**: Version DOI (`v1.0.0`) [`10.5281/zenodo.25098631`](https://doi.org/10.5281/zenodo.25098631) | Concept DOI (all versions) [`10.5281/zenodo.25098630`](https://doi.org/10.5281/zenodo.25098630)
 
 ---
 
