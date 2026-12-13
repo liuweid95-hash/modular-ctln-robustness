@@ -76,40 +76,43 @@ def delta_opt_model1(k: int, eps: float) -> float:
 
 
 def bits_required(eta: float, w_max: float) -> float:
-    """Uniform quantizer bit-width b = log2(W_max / (2 * eta)) (half-step <= eta)."""
+    """Uniform midpoint-binning bit-width b_mid = log2(W_max / (2 * eta))."""
     if eta <= 0:
         return float("inf")
     return math.log2(w_max / (2.0 * eta))
 
 
+def bits_required_grid(eta: float, w_max: float) -> float:
+    """Endpoint-inclusive 2^b-level uniform grid bit-width b_grid = log2(1 + W_max / (2 * eta))."""
+    if eta <= 0:
+        return float("inf")
+    return math.log2(1.0 + w_max / (2.0 * eta))
+
+
+def eta_zero_row(n: int, eps: float, delta: float) -> float:
+    """
+    Exact upper bound of Paper 4 Lemma 3.3 zero-row condition at d = n:
+      2*(n-1)*eta / (eps + eta) <= 1 - (eps + eta) / (delta + eps).
+    Equivalent to eta^2 + (2*(n-1)*(delta+eps) + eps - delta)*eta - delta*eps <= 0.
+    """
+    if eps <= 0 or delta <= 0 or eps >= delta / (delta + 1.0):
+        return 0.0
+    B = 2.0 * (n - 1.0) * (delta + eps) + eps - delta
+    C = -delta * eps
+    root = (-B + math.sqrt(B * B - 4.0 * C)) / 2.0
+    return max(0.0, min(root, 1.0 - eps))
+
+
 def paper4_flat_full_bound(n: int, k: int, eps: float, delta: float) -> float:
     """
-    Paper 4 Theorem 3.5 (full-condition / worst-case almost-clique & isolated-vertex
-    exclusion on a flat n-neuron network with k-clique memories).
-    Requires q > (n-1) for unconditional global exclusion of all non-clique subsets
-    including isolated-vertex almost-cliques, with effective margin scaling like:
-      ((delta+eps)(1-eps-eta))/(eps+eta) >= ((n-1)/2)*(2 - eps - eta)  (worst-case non-edge density)
-    Wait: for exact alignment with Paper 4 Theorem 2B (unconditional global bound),
-    use the Paper 4 c2 bound with s_min = 1 non-edge in K_d \ {e} (d up to n):
-      L_ne >= 1 out of d(d-1), so factor is d(d-1)/2 -> at d=n, c_flat = n*(n-1)/2.
-    Let's check n=10, delta=0.50:
-      c_flat = (n-1)/? Wait: in Paper 4, for K_d\{0->1} (d=n), the exact isolated-edge
-      threshold is q = (n-1)*(1 - eps)/(...) -> let's compute Paper 4's exact
-      Theorem 3.4 (non-isolated linear c2) and Theorem 3.5 (full unconditional) formulas.
+    Paper 4 Theorem 3.5 (unconditional all-subset global exclusion on a flat n-neuron
+    network with k-clique memories), combining:
+      1. Local k-clique survival: eta < eps / (2k - 3),
+      2. Unconditional c2 bound: (delta+eps)*(1-eps-eta)/(eps+eta) >= (n*(n-1)/4)*(2-eps-eta),
+      3. Required Lemma 3.3 zero-row admissibility condition at d = n.
     """
-    # Paper 4 Theorem 3.5 unconditional global bound (d up to n, single missing edge in K_n):
-    # (delta + eps)*(1 - eps - eta)/(eps + eta) >= (n - 1)*(2 - eps - eta) ... wait:
-    # Let's calibrate exact Paper 4 formulas:
-    # At n=10, k=3, delta=0.50:
-    # Paper 4 Thm 3.5 (full unconditional): c_full = (n - 1) * n / 4.0? Let's check!
-    # For K_d \ {i->j}, total non-edges = 1, so L_ne = 1, while sum_{u!=v} x_u x_v ~ d(d-1).
-    # In Paper 4 Theorem 3.5, the sufficient condition for full global TFC is:
-    #   eta < min(eps/(2k-3), eta_flat_full(n, eps, delta))
-    # where eta_flat_full satisfies:
-    #   (delta + eps)*(1 - eps - eta)/(eps + eta) = ((n*(n-1))/4)*(2 - eps - eta)
-    # Wait: let's check what max_eps eta gives for n=10, k=3, delta=0.50:
-    # If c = n*(n-1)/4 = 22.5: at eps = 0.0088, lhs0 = 0.5088*0.9912/0.0088 = 57.3, rhs0 = 22.5*1.9912 = 44.8.
-    # Let's check exact peak at delta=0.50, k=3, n=10!
+    if eps <= 0 or delta <= 0 or eps >= delta / (delta + 1.0):
+        return 0.0
     c = (n * (n - 1.0)) / 4.0
     lhs0 = (delta + eps) * (1.0 - eps) / eps
     rhs0 = c * (2.0 - eps)
@@ -121,16 +124,20 @@ def paper4_flat_full_bound(n: int, k: int, eps: float, delta: float) -> float:
     disc = b * b - 4.0 * a * const
     if disc < 0:
         return 0.0
-    root = (-b - math.sqrt(disc)) / (2.0 * a)
-    return min(eta_pos_clique(k, eps), max(0.0, min(root, 1.0 - eps)))
+    eta_c2 = max(0.0, min((-b - math.sqrt(disc)) / (2.0 * a), 1.0 - eps))
+    return min(eta_pos_clique(k, eps), eta_c2, eta_zero_row(n, eps, delta))
 
 
 def paper4_flat_linear_bound(n: int, k: int, eps: float, delta: float) -> float:
     """
-    Paper 4 Theorem 3.4 (non-isolated linear c2 baseline):
-    Every non-clique subset without isolated vertices has >= d/2 non-edges,
-    giving c_lin = (n - 1) / 2.0 (linear scaling in n).
+    Paper 4 Theorem 3.4 (non-isolated linear c2 global exclusion on a flat n-neuron
+    network with k-clique memories), combining:
+      1. Local k-clique survival: eta < eps / (2k - 3),
+      2. Linear c2 bound: (delta+eps)*(1-eps-eta)/(eps+eta) >= ((n-1)/2)*(2-eps-eta),
+      3. Required Lemma 3.3 zero-row admissibility condition at d = n.
     """
+    if eps <= 0 or delta <= 0 or eps >= delta / (delta + 1.0):
+        return 0.0
     c = (n - 1.0) / 2.0
     lhs0 = (delta + eps) * (1.0 - eps) / eps
     rhs0 = c * (2.0 - eps)
@@ -142,8 +149,8 @@ def paper4_flat_linear_bound(n: int, k: int, eps: float, delta: float) -> float:
     disc = b * b - 4.0 * a * const
     if disc < 0:
         return 0.0
-    root = (-b - math.sqrt(disc)) / (2.0 * a)
-    return min(eta_pos_clique(k, eps), max(0.0, min(root, 1.0 - eps)))
+    eta_c2 = max(0.0, min((-b - math.sqrt(disc)) / (2.0 * a), 1.0 - eps))
+    return min(eta_pos_clique(k, eps), eta_c2, eta_zero_row(n, eps, delta))
 
 
 def delta_star_cpg(m: int, eps: float) -> float:
@@ -216,23 +223,17 @@ def run_exp1():
     delta = 0.50
     w_max = 1.0 + delta  # max |W_ij| = 1 + delta
 
-    # Sweep q = delta*(1-eps)/eps from 0.8 to 150 (log-spaced + fine around peaks)
+    # Sweep q = delta*(1-eps)/eps from 0.8 to 300 (log-spaced + key peak points)
     qs = []
-    for i in range(120):
-        q = 0.8 * ((150.0 / 0.8) ** (i / 119.0))
+    for i in range(160):
+        q = 0.8 * ((300.0 / 0.8) ** (i / 159.0))
         qs.append(q)
-    # Ensure key points are included
-    for extra in [1.0, 1.5, 1.8, 2.0, 3.0, 5.0, 10.0, 11.0, 20.0, 50.0, 100.0]:
+    # Ensure key points (including exact peaks) are included
+    for extra in [1.0, 1.5, 1.7307, 1.8, 2.0, 3.0, 5.0, 8.2720, 10.0, 18.26, 20.0, 46.36, 50.0, 100.0, 193.87, 250.0]:
         qs.append(extra)
     qs = sorted(set(round(x, 6) for x in qs))
 
     rows = []
-    best_mod = (0.0, 0.0)
-    best_lin10 = (0.0, 0.0)
-    best_full10 = (0.0, 0.0)
-    best_full20 = (0.0, 0.0)
-    best_full50 = (0.0, 0.0)
-
     for q in qs:
         # q = delta*(1-eps)/eps => eps = delta / (q + delta)
         eps = delta / (q + delta)
@@ -244,35 +245,39 @@ def run_exp1():
         e_full20 = paper4_flat_full_bound(20, k, eps, delta)
         e_full50 = paper4_flat_full_bound(50, k, eps, delta)
         rows.append((q, eps, e_mod, e_lin10, e_full10, e_full20, e_full50))
-        if e_mod > best_mod[0]:
-            best_mod = (e_mod, q)
-        if e_lin10 > best_lin10[0]:
-            best_lin10 = (e_lin10, q)
-        if e_full10 > best_full10[0]:
-            best_full10 = (e_full10, q)
-        if e_full20 > best_full20[0]:
-            best_full20 = (e_full20, q)
-        if e_full50 > best_full50[0]:
-            best_full50 = (e_full50, q)
 
-    # Fine-grid search for exact peak values
-    def fine_peak(fn):
+    # Wide-range log-grid + local refinement for exact certified peaks (up to q = 5000)
+    def fine_peak(fn, q_max=5000.0):
         best = (0.0, 0.0)
-        for i in range(1, 20000):
-            q = 0.8 * ((400.0 / 0.8) ** (i / 20000.0))
+        for i in range(1, 40000):
+            q = 0.8 * ((q_max / 0.8) ** (i / 40000.0))
             eps = delta / (q + delta)
             if eps >= delta / (delta + 1.0):
                 continue
             val = fn(eps)
             if val > best[0]:
                 best = (val, q)
+        if best[1] > 0:
+            q_lo = max(0.8, best[1] * 0.995)
+            q_hi = best[1] * 1.005
+            for j in range(2001):
+                q = q_lo + (q_hi - q_lo) * (j / 2000.0)
+                eps = delta / (q + delta)
+                if eps >= delta / (delta + 1.0):
+                    continue
+                val = fn(eps)
+                if val > best[0]:
+                    best = (val, q)
         return best
 
     best_mod = fine_peak(lambda e: eta_comp_model1(k, e, delta))
     best_lin10 = fine_peak(lambda e: paper4_flat_linear_bound(10, k, e, delta))
+    best_lin20 = fine_peak(lambda e: paper4_flat_linear_bound(20, k, e, delta))
+    best_lin50 = fine_peak(lambda e: paper4_flat_linear_bound(50, k, e, delta))
     best_full10 = fine_peak(lambda e: paper4_flat_full_bound(10, k, e, delta))
     best_full20 = fine_peak(lambda e: paper4_flat_full_bound(20, k, e, delta))
     best_full50 = fine_peak(lambda e: paper4_flat_full_bound(50, k, e, delta))
+    best_full50_cap400 = fine_peak(lambda e: paper4_flat_full_bound(50, k, e, delta), q_max=400.0)
 
     # Write data/exp1_scale_deadlock.dat
     p1 = os.path.join(DATA_DIR, "exp1_scale_deadlock.dat")
@@ -301,15 +306,21 @@ def run_exp1():
             bf = f"{r[3]:.2f}" if math.isfinite(r[3]) else "inf"
             f.write(f"{r[0]} {r[1]:.5f} {r[2]:.5f} {bf} {r[4]:.4f} {r[5]:.2f}\n")
 
-    print(f"  Modular Disjoint Union (any L): peak eta* = {best_mod[0]:.5f} at q_opt = {best_mod[1]:.2f} "
-          f"(b* = {bits_required(best_mod[0], w_max):.2f} bits)")
-    print(f"  Paper 4 Thm 3.4 linear c2 (n=10): peak eta* = {best_lin10[0]:.5f} at q_opt = {best_lin10[1]:.2f} "
-          f"(b* = {bits_required(best_lin10[0], w_max):.2f} bits, gain = {best_mod[0]/best_lin10[0]:.1f}x)")
-    print(f"  Paper 4 Thm 3.5 full (n=10): peak eta* = {best_full10[0]:.5f} at q_opt = {best_full10[1]:.2f} "
-          f"(b* = {bits_required(best_full10[0], w_max):.2f} bits, gain = {best_mod[0]/best_full10[0]:.1f}x)")
-    print(f"  Paper 4 Thm 3.5 full (n=20): peak eta* = {best_full20[0]:.5f} "
-          f"(b* = {bits_required(best_full20[0], w_max):.2f} bits)")
-    print(f"  Paper 4 Thm 3.5 full (n=50): peak eta* = {best_full50[0]:.5f}")
+    print(f"  Modular Disjoint Union (any L): peak eta* = {best_mod[0]:.6f} at q_opt = {best_mod[1]:.2f} "
+          f"(b_mid = {bits_required(best_mod[0], w_max):.2f}, b_grid = {bits_required_grid(best_mod[0], w_max):.2f} bits)")
+    for label, peak in [
+        ("Paper 4 Thm 3.4 + Lem 3.3 (n=10)", best_lin10),
+        ("Paper 4 Thm 3.4 + Lem 3.3 (n=20)", best_lin20),
+        ("Paper 4 Thm 3.4 + Lem 3.3 (n=50)", best_lin50),
+        ("Paper 4 Thm 3.5 + Lem 3.3 (n=10)", best_full10),
+        ("Paper 4 Thm 3.5 + Lem 3.3 (n=20)", best_full20),
+        ("Paper 4 Thm 3.5 + Lem 3.3 (n=50, q<=5000)", best_full50),
+    ]:
+        gain = best_mod[0] / peak[0] if peak[0] > 0 else float("inf")
+        print(f"  {label}: peak eta* = {peak[0]:.7f} at q_opt = {peak[1]:.2f} "
+              f"(b_mid = {bits_required(peak[0], w_max):.2f}, b_grid = {bits_required_grid(peak[0], w_max):.2f} bits, "
+              f"gain = {gain:.1f}x)")
+    print(f"  Paper 4 Thm 3.5 + Lem 3.3 (n=50, q<=400 cap): peak eta* = {best_full50_cap400[0]:.7f}")
     print("  Table 1 (eps=0.25):")
     for r in t1_rows:
         bf = f"{r[3]:.2f}" if math.isfinite(r[3]) else "inf"
@@ -319,6 +330,8 @@ def run_exp1():
     return rows, t1_rows, {
         "best_mod": best_mod,
         "best_lin10": best_lin10,
+        "best_lin20": best_lin20,
+        "best_lin50": best_lin50,
         "best_full10": best_full10,
         "best_full20": best_full20,
         "best_full50": best_full50,
@@ -717,7 +730,7 @@ def write_fig1(rows):
     w, h = 680, 400
     ml, mr, mt, mb = 72, 28, 36, 56
     pw, ph = w - ml - mr, h - mt - mb
-    x_min, x_max = math.log10(0.8), math.log10(150.0)
+    x_min, x_max = math.log10(0.8), math.log10(300.0)
     y_min, y_max = 0.0, 0.082
 
     def sx(q):
@@ -732,7 +745,7 @@ def write_fig1(rows):
     out.append(f'<rect x="{ml}" y="{mt}" width="{pw}" height="{ph}" fill="none" stroke="#333" stroke-width="1.2"/>\n')
 
     # Grid & ticks
-    for qtick in [1, 2, 5, 10, 20, 50, 100]:
+    for qtick in [1, 2, 5, 10, 20, 50, 100, 250]:
         x = sx(qtick)
         out.append(f'<line x1="{x:.1f}" y1="{mt}" x2="{x:.1f}" y2="{mt+ph}" stroke="#e5e7eb" stroke-width="1"/>\n')
         out.append(f'<text x="{x:.1f}" y="{mt+ph+18}" text-anchor="middle" font-size="11" fill="#333">{qtick}</text>\n')
@@ -746,9 +759,9 @@ def write_fig1(rows):
 
     series = [
         (2, "#1d4ed8", "2.5", "", "Modular Disjoint Union (any L)"),
-        (3, "#059669", "2.0", "6,3", "Paper 4 Thm 3.4 linear (n=10)"),
-        (4, "#dc2626", "2.0", "", "Paper 4 Thm 3.5 full (n=10)"),
-        (5, "#9333ea", "1.6", "3,3", "Paper 4 Thm 3.5 full (n=20)"),
+        (3, "#059669", "2.0", "6,3", "Paper 4 Thm 3.4 + Lem 3.3 (n=10)"),
+        (4, "#dc2626", "2.0", "", "Paper 4 Thm 3.5 + Lem 3.3 (n=10)"),
+        (5, "#9333ea", "1.6", "3,3", "Paper 4 Thm 3.5 + Lem 3.3 (n=20)"),
     ]
     for col, color, sw, dash, _ in series:
         pts = " ".join(f"{sx(r[0]):.1f},{sy(r[col]):.1f}" for r in rows)
@@ -756,8 +769,8 @@ def write_fig1(rows):
         out.append(f'<polyline fill="none" stroke="{color}" stroke-width="{sw}"{da} points="{pts}"/>\n')
 
     # Legend
-    lx, ly = ml + pw - 235, mt + 14
-    out.append(f'<rect x="{lx}" y="{ly}" width="225" height="86" fill="#fff" fill-opacity="0.92" stroke="#cbd5e1"/>\n')
+    lx, ly = ml + pw - 255, mt + 14
+    out.append(f'<rect x="{lx}" y="{ly}" width="245" height="86" fill="#fff" fill-opacity="0.92" stroke="#cbd5e1"/>\n')
     for idx, (_, color, sw, dash, label) in enumerate(series):
         yy = ly + 18 + idx * 19
         da = f' stroke-dasharray="{dash}"' if dash else ""
@@ -903,7 +916,7 @@ def write_fig4(escape_rows):
         out.append(f'<text x="{ml-8}" y="{y+4:.1f}" text-anchor="end" font-size="11" fill="#333">{yt:.1f}</text>\n')
 
     out.append(f'<text x="{ml+pw/2}" y="{h-14}" text-anchor="middle" font-size="12" fill="#111">Normalized adversarial stress eta / eta_loc</text>\n')
-    out.append(f'<text x="18" y="{mt+ph/2}" text-anchor="middle" font-size="12" fill="#111" transform="rotate(-90 18 {mt+ph/2})">MFPT (time units, T = 0.005)</text>\n')
+    out.append(f'<text x="18" y="{mt+ph/2}" text-anchor="middle" font-size="12" fill="#111" transform="rotate(-90 18 {mt+ph/2})">Chamber-exit MFPT (time units, T = 0.005)</text>\n')
 
     pts3 = " ".join(f"{sx(r[0]):.1f},{sy(r[1]):.1f}" for r in escape_rows)
     pts1 = " ".join(f"{sx(r[0]):.1f},{sy(r[3]):.1f}" for r in escape_rows)

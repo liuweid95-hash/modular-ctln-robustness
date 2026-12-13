@@ -1,5 +1,5 @@
 /-
-Standalone axiom audit script for ModularCTLN (Paper 5, v1.0).
+Standalone axiom audit script for ModularCTLN (Paper 5, v1.1).
 Run from `ModularCTLN/` with: `lake env lean scripts/check_axioms.lean`
 Every theorem below should depend exclusively on the three standard Lean axioms:
 `[propext, Classical.choice, Quot.sound]`.
@@ -14,6 +14,7 @@ import ModularCTLN.NormalResolvent
 -- === Core Headline Theorems (Models 1, 2, 3) ===
 #print axioms ModularCTLN.full_c2_bound
 #print axioms ModularCTLN.cross_module_nonedge_lower_bound
+#print axioms ModularCTLN.cross_module_nonedge_eq_iff
 #print axioms ModularCTLN.disjoint_union_global_robustness
 #print axioms ModularCTLN.disjoint_union_optimal_delta_eq
 #print axioms ModularCTLN.two_block_feedforward_excl

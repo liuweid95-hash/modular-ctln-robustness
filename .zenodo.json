@@ -1,6 +1,6 @@
 {
   "title": "Hierarchical and Modular Compositional Robustness for Perturbed Combinatorial Threshold-Linear Networks (Lean 4 Formalization & Manuscript)",
-  "description": "Companion Lean 4.33.1 + Mathlib v4.33.1 formalization (6 new ModularCTLN modules + root = 4,458 lines atop 3,345 reused Paper 4 PerturbedCTLN foundation lines; 7,803 lines total, 3,405 build jobs, 0 errors, 0 warnings, 0 sorry, standard axioms only), pure-Python numerical benchmark and Langevin SDE generator (seed=2026), datasets, vector figures, and LaTeX manuscript (v1.0) for 'Hierarchical and Modular Compositional Robustness for Perturbed Combinatorial Threshold-Linear Networks'.",
+  "description": "Companion Lean 4.33.1 + Mathlib v4.33.1 formalization (6 new ModularCTLN modules + root = 4,746 lines atop 3,346 reused Paper 4 PerturbedCTLN foundation lines; 8,092 lines total, 3,405 build jobs, 0 errors, 0 warnings, 0 sorry, standard axioms only; 19 audited headline theorems), pure-Python numerical benchmark and Langevin SDE generator (seed=2026), datasets, vector figures, and LaTeX manuscript (v1.1) for 'Hierarchical and Modular Compositional Robustness for Perturbed Combinatorial Threshold-Linear Networks'.",
   "creators": [
     {
       "name": "Liu, Weida",

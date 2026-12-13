@@ -17,6 +17,7 @@ strictly within Lean's three standard axioms `[propext, Classical.choice, Quot.s
 -- === Core Headline Theorems (Spec Section 4) ===
 #print axioms ModularCTLN.full_c2_bound
 #print axioms ModularCTLN.cross_module_nonedge_lower_bound
+#print axioms ModularCTLN.cross_module_nonedge_eq_iff
 #print axioms ModularCTLN.disjoint_union_global_robustness
 #print axioms ModularCTLN.disjoint_union_optimal_delta_eq
 #print axioms ModularCTLN.two_block_feedforward_excl

@@ -6,10 +6,11 @@ import PerturbedCTLN.CliqueRobustness
 
 This module formalizes Section 2 of Paper 5:
 
-1. `cross_module_nonedge_lower_bound` (**Lemma 2.1**): Elementary zero-calculus proof that for any
-   subset spanning `s ≥ 2` modules with block sizes `d_a ≤ k` (`k ≥ 2`) and total size `D = ∑ d_a`,
-   the ordered cross-module non-edge count `L_ne = D² - ∑ d_a²` satisfies
-   `(k + 1) * L_ne ≥ 2 * D * (D - 1)`.
+1. `cross_module_nonedge_lower_bound` and `cross_module_nonedge_eq_iff` (**Lemma 2.1**): Elementary
+   zero-calculus proof that for any subset spanning `s ≥ 2` modules with block sizes `d_a ≤ k`
+   (`k ≥ 2`) and total size `D = ∑ d_a`, the ordered cross-module non-edge count
+   `L_ne = D² - ∑ d_a²` satisfies `(k + 1) * L_ne ≥ 2 * D * (D - 1)`, with exact equality if and
+   only if the nonzero block sizes are `(k, 1)` (`D = k + 1`) or `k = 2` with `(2, 2)` (`D = 4`).
 2. `disjoint_union_global_robustness` (**Theorem 2.2 / Theorem 1**): For `G = ⊔_{a=1}^L K_k^(a)`
    (`k ≥ 2`, arbitrary `L ≥ 1`) under `0 ≤ η < ε / (2k - 3)` and the `L`-independent cross-module
    condition `((k + 1) / 4) * (2 - ε - η) ≤ (δ + ε)(1 - ε - η) / (ε + η)`:
@@ -123,6 +124,292 @@ theorem cross_module_nonedge_lower_bound
         mul_nonneg (by omega) hfac
       linarith
     exact le_trans hstep (Nat.mul_le_mul_left (k + 1) hLne_ge)
+
+private lemma cross_module_nonedge_eq_small
+    {L k : ℕ} (hk : 2 ≤ k) (d : Fin L → ℕ)
+    (h_multi : ∃ a b, a ≠ b ∧ 0 < d a ∧ 0 < d b)
+    (hsmall : ∑ a : Fin L, d a ≤ k + 1)
+    (h_eq : 2 * (∑ a : Fin L, d a) * ((∑ a : Fin L, d a) - 1) =
+            (k + 1) * ((∑ a : Fin L, d a) * (∑ a : Fin L, d a) - ∑ a : Fin L, d a * d a)) :
+    ∃ a b : Fin L, a ≠ b ∧ d a = k ∧ d b = 1 ∧ ∀ c, c ≠ a → c ≠ b → d c = 0 := by
+  set D : ℕ := ∑ a : Fin L, d a
+  set S2 : ℕ := ∑ a : Fin L, d a * d a
+  obtain ⟨a0, b0, hab, ha0, hb0⟩ := h_multi
+  have hD_ge2 : 2 ≤ D := by
+    have hsub : ({a0, b0} : Finset (Fin L)) ⊆ Finset.univ := Finset.subset_univ _
+    have hsum_le := Finset.sum_le_sum_of_subset hsub (f := d)
+    rw [Finset.sum_pair hab] at hsum_le
+    omega
+  have hne : (Finset.univ : Finset (Fin L)).Nonempty := ⟨a0, Finset.mem_univ a0⟩
+  obtain ⟨amax, _, hmax_eq⟩ := Finset.exists_mem_eq_sup' hne d
+  set M : ℕ := d amax
+  have hM_ge1 : 1 ≤ M := by
+    have h1 : d a0 ≤ Finset.univ.sup' hne d := Finset.le_sup' d (Finset.mem_univ a0)
+    omega
+  have hM_le_Dm1 : M ≤ D - 1 := by
+    by_cases hama : amax = a0
+    · have hsub : ({amax, b0} : Finset (Fin L)) ⊆ Finset.univ := Finset.subset_univ _
+      have hsum_le := Finset.sum_le_sum_of_subset hsub (f := d)
+      have hne_ab : amax ≠ b0 := by rwa [hama]
+      rw [Finset.sum_pair hne_ab] at hsum_le
+      omega
+    · have hsub : ({amax, a0} : Finset (Fin L)) ⊆ Finset.univ := Finset.subset_univ _
+      have hsum_le := Finset.sum_le_sum_of_subset hsub (f := d)
+      rw [Finset.sum_pair hama] at hsum_le
+      omega
+  have hrest_sum : ∑ a ∈ Finset.univ.erase amax, d a = D - M := by
+    have hsplit := Finset.add_sum_erase Finset.univ d (Finset.mem_univ amax)
+    omega
+  have hrest_sq : ∑ a ∈ Finset.univ.erase amax, d a * d a ≤ (D - M) * (D - M) := by
+    calc
+      ∑ a ∈ Finset.univ.erase amax, d a * d a
+          ≤ ∑ a ∈ Finset.univ.erase amax, d a * (D - M) := by
+            refine Finset.sum_le_sum fun a ha => Nat.mul_le_mul_left (d a) ?_
+            rw [← hrest_sum]
+            exact Finset.single_le_sum (f := d) (fun _ _ => Nat.zero_le _) ha
+      _ = (∑ a ∈ Finset.univ.erase amax, d a) * (D - M) :=
+            (Finset.sum_mul _ d (D - M)).symm
+      _ = (D - M) * (D - M) := by rw [hrest_sum]
+  have hS2_le_quad : S2 ≤ M * M + (D - M) * (D - M) := by
+    have hsplit := Finset.add_sum_erase Finset.univ (fun a => d a * d a) (Finset.mem_univ amax)
+    change M * M + ∑ a ∈ Finset.univ.erase amax, d a * d a = S2 at hsplit
+    omega
+  have hquad : M * M + (D - M) * (D - M) + 2 * (D - 1) ≤ D * D := by
+    zify [show M ≤ D by omega, show 1 ≤ D by omega]
+    have hM1 : (1 : ℤ) ≤ M := by omega
+    have hMD : (M : ℤ) ≤ (D : ℤ) - 1 := by omega
+    nlinarith
+  have hLne_ge : 2 * (D - 1) ≤ D * D - S2 := by omega
+  have hstep1 : D * (2 * (D - 1)) ≤ (k + 1) * (2 * (D - 1)) :=
+    Nat.mul_le_mul_right _ hsmall
+  have hstep2 : (k + 1) * (2 * (D - 1)) ≤ (k + 1) * (D * D - S2) :=
+    Nat.mul_le_mul_left _ hLne_ge
+  have hchain_eq : D * (2 * (D - 1)) = (k + 1) * (D * D - S2) := by
+    calc
+      D * (2 * (D - 1)) = 2 * D * (D - 1) := by ring
+      _ = (k + 1) * (D * D - S2) := h_eq
+  have hD_eq : D = k + 1 := by
+    have h1 : D * (2 * (D - 1)) = (k + 1) * (2 * (D - 1)) := le_antisymm hstep1 (hchain_eq ▸ hstep2)
+    exact Nat.eq_of_mul_eq_mul_right (by omega : 0 < 2 * (D - 1)) h1
+  have hLne_eq : D * D - S2 = 2 * (D - 1) := by
+    have h2 : (k + 1) * (2 * (D - 1)) = (k + 1) * (D * D - S2) :=
+      le_antisymm hstep2 (hchain_eq ▸ hstep1)
+    exact (Nat.eq_of_mul_eq_mul_left (by omega : 0 < k + 1) h2).symm
+  have hquad_eq : M * M + (D - M) * (D - M) + 2 * (D - 1) = D * D := by omega
+  have hM_cases : M = 1 ∨ M = D - 1 := by
+    have hz : ((M : ℤ) - 1) * ((D : ℤ) - 1 - M) = 0 := by
+      zify [show M ≤ D by omega, show 1 ≤ D by omega] at hquad_eq
+      linarith
+    rcases mul_eq_zero.mp hz with h1 | h2 <;> omega
+  have hM_eq_k : M = k := by
+    rcases hM_cases with hM1 | hMD
+    · have hS2_eq_D : S2 = D := by
+        refine Finset.sum_congr rfl fun c _ => ?_
+        have hc_le : d c ≤ M := by
+          have hle := Finset.le_sup' d (Finset.mem_univ c)
+          omega
+        have hc1 : d c ≤ 1 := by omega
+        interval_cases (d c) <;> simp
+      have hD2 : D * D - D = 2 * (D - 1) := by
+        have h := hLne_eq
+        rw [hS2_eq_D] at h
+        exact h
+      have hD_ge3 : 3 ≤ D := by omega
+      zify [show D ≤ D * D by nlinarith, show 1 ≤ D by omega] at hD2
+      nlinarith
+    · omega
+  have hrest_one : ∑ c ∈ Finset.univ.erase amax, d c = 1 := by omega
+  have hex_b : ∃ b ∈ Finset.univ.erase amax, d b ≠ 0 := by
+    by_contra hall
+    have hall' : ∀ b ∈ Finset.univ.erase amax, d b = 0 := fun b hb => by
+      by_contra hne0; exact hall ⟨b, hb, hne0⟩
+    have hzero : ∑ c ∈ Finset.univ.erase amax, d c = 0 := Finset.sum_eq_zero hall'
+    omega
+  obtain ⟨b, hb_mem, hb_ne0⟩ := hex_b
+  have hba : amax ≠ b := (Finset.mem_erase.mp hb_mem).1.symm
+  have hsplit_b := Finset.add_sum_erase (Finset.univ.erase amax) d hb_mem
+  have hdb_eq1 : d b = 1 := by omega
+  have hrest0 : ∑ c ∈ (Finset.univ.erase amax).erase b, d c = 0 := by omega
+  refine ⟨amax, b, hba, hM_eq_k, hdb_eq1, fun c hca hcb => ?_⟩
+  have hc_mem : c ∈ (Finset.univ.erase amax).erase b :=
+    Finset.mem_erase.mpr ⟨hcb, Finset.mem_erase.mpr ⟨hca, Finset.mem_univ c⟩⟩
+  exact (Finset.sum_eq_zero_iff.mp hrest0) c hc_mem
+
+private lemma cross_module_nonedge_eq_large
+    {L k : ℕ} (hk : 2 ≤ k) (d : Fin L → ℕ)
+    (h_le : ∀ a, d a ≤ k)
+    (h_multi : ∃ a b, a ≠ b ∧ 0 < d a ∧ 0 < d b)
+    (hlarge : k + 2 ≤ ∑ a : Fin L, d a)
+    (h_eq : 2 * (∑ a : Fin L, d a) * ((∑ a : Fin L, d a) - 1) =
+            (k + 1) * ((∑ a : Fin L, d a) * (∑ a : Fin L, d a) - ∑ a : Fin L, d a * d a)) :
+    k = 2 ∧ ∃ a b : Fin L, a ≠ b ∧ d a = 2 ∧ d b = 2 ∧ ∀ c, c ≠ a → c ≠ b → d c = 0 := by
+  set D : ℕ := ∑ a : Fin L, d a
+  set S2 : ℕ := ∑ a : Fin L, d a * d a
+  obtain ⟨a0, b0, hab, ha0, hb0⟩ := h_multi
+  have hS2_le_kD : S2 ≤ k * D := by
+    calc
+      S2 = ∑ a : Fin L, d a * d a := rfl
+      _ ≤ ∑ a : Fin L, k * d a :=
+            Finset.sum_le_sum fun a _ => Nat.mul_le_mul_right (d a) (h_le a)
+      _ = k * ∑ a : Fin L, d a := (Finset.mul_sum Finset.univ d k).symm
+      _ = k * D := rfl
+  have hkD_le : k * D ≤ D * D := Nat.mul_le_mul_right D (by omega)
+  have hLne_ge : D * D - k * D ≤ D * D - S2 := Nat.sub_le_sub_left hS2_le_kD (D * D)
+  have hstep1 : 2 * D * (D - 1) ≤ (k + 1) * (D * D - k * D) := by
+    zify [hkD_le, show 1 ≤ D by omega]
+    have hfac : 0 ≤ ((k : ℤ) - 1) * ((D : ℤ) - (k : ℤ) - 2) :=
+      mul_nonneg (by omega) (by omega)
+    have hprod : 0 ≤ (D : ℤ) * (((k : ℤ) - 1) * ((D : ℤ) - (k : ℤ) - 2)) :=
+      mul_nonneg (by omega) hfac
+    linarith
+  have hstep2 : (k + 1) * (D * D - k * D) ≤ (k + 1) * (D * D - S2) :=
+    Nat.mul_le_mul_left (k + 1) hLne_ge
+  have h1_eq : 2 * D * (D - 1) = (k + 1) * (D * D - k * D) :=
+    le_antisymm hstep1 (h_eq ▸ hstep2)
+  have h2_eq : (k + 1) * (D * D - k * D) = (k + 1) * (D * D - S2) :=
+    le_antisymm hstep2 (h_eq ▸ hstep1)
+  have hD_eq : D = k + 2 := by
+    have h1z : (2 * (D : ℤ) * ((D : ℤ) - 1)) = ((k : ℤ) + 1) * ((D : ℤ) * (D : ℤ) - (k : ℤ) * (D : ℤ)) := by
+      zify [hkD_le, show 1 ≤ D by omega] at h1_eq
+      exact_mod_cast h1_eq
+    have hzero : (D : ℤ) * ((k : ℤ) - 1) * ((D : ℤ) - (k : ℤ) - 2) = 0 := by
+      calc
+        (D : ℤ) * ((k : ℤ) - 1) * ((D : ℤ) - (k : ℤ) - 2)
+            = ((k : ℤ) + 1) * ((D : ℤ) * (D : ℤ) - (k : ℤ) * (D : ℤ)) -
+                2 * (D : ℤ) * ((D : ℤ) - 1) := by ring
+        _ = 0 := sub_eq_zero.mpr h1z.symm
+    rcases mul_eq_zero.mp hzero with hDK | hDk2
+    · rcases mul_eq_zero.mp hDK with hD0 | hk1 <;> omega
+    · omega
+  have hS2_eq : S2 = k * D := by
+    have hsub_eq : D * D - k * D = D * D - S2 :=
+      Nat.eq_of_mul_eq_mul_left (by omega : 0 < k + 1) h2_eq
+    omega
+  have hzero_sum : ∑ a : Fin L, (k * d a - d a * d a) = 0 := by
+    have hsum_add : ∑ a : Fin L, (k * d a - d a * d a) + S2 = k * D := by
+      calc
+        ∑ a : Fin L, (k * d a - d a * d a) + S2
+            = ∑ a : Fin L, ((k * d a - d a * d a) + d a * d a) :=
+              (Finset.sum_add_distrib).symm
+        _ = ∑ a : Fin L, k * d a := by
+              refine Finset.sum_congr rfl fun a _ => ?_
+              exact Nat.sub_add_cancel (Nat.mul_le_mul_right (d a) (h_le a))
+        _ = k * D := (Finset.mul_sum Finset.univ d k).symm
+    omega
+  have h_each : ∀ a : Fin L, d a = 0 ∨ d a = k := by
+    intro a
+    have ha0 : k * d a - d a * d a = 0 :=
+      (Finset.sum_eq_zero_iff.mp hzero_sum) a (Finset.mem_univ a)
+    have hmul_le : d a * d a ≤ k * d a := Nat.mul_le_mul_right (d a) (h_le a)
+    have heq : d a * d a = k * d a := by omega
+    by_cases hda0 : d a = 0
+    · left; exact hda0
+    · right; exact Nat.eq_of_mul_eq_mul_right (Nat.pos_of_ne_zero hda0) heq
+  set T : Finset (Fin L) := Finset.univ.filter (fun a => d a ≠ 0)
+  have hD_T : D = T.card * k := by
+    have hsum_T : D = ∑ a ∈ T, d a := by
+      dsimp only [D, T]
+      rw [Finset.sum_filter]
+      refine Finset.sum_congr rfl fun a _ => ?_
+      by_cases h0 : d a = 0 <;> simp [h0]
+    rw [hsum_T]
+    have hconst : ∑ a ∈ T, d a = ∑ _a ∈ T, k := by
+      refine Finset.sum_congr rfl fun a ha => ?_
+      have hne0 : d a ≠ 0 := (Finset.mem_filter.mp ha).2
+      rcases h_each a with h0 | hk_eq
+      · exact absurd h0 hne0
+      · exact hk_eq
+    rw [hconst, Finset.sum_const, smul_eq_mul]
+  have hT_ge2 : 2 ≤ T.card := by
+    have hsub : ({a0, b0} : Finset (Fin L)) ⊆ T := by
+      intro x hx
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hx
+      refine Finset.mem_filter.mpr ⟨Finset.mem_univ x, ?_⟩
+      rcases hx with rfl | rfl <;> omega
+    have hc := Finset.card_le_card hsub
+    rw [Finset.card_pair hab] at hc
+    exact hc
+  have hk_eq2 : k = 2 := by nlinarith
+  have hT_eq2 : T.card = 2 := by nlinarith
+  obtain ⟨a, b, hab', hTab⟩ := Finset.card_eq_two.mp hT_eq2
+  have hda_eq2 : d a = 2 := by
+    have haT : a ∈ T := by rw [hTab]; simp
+    have hne0 : d a ≠ 0 := (Finset.mem_filter.mp haT).2
+    rcases h_each a with h0 | hk_eq
+    · exact absurd h0 hne0
+    · omega
+  have hdb_eq2 : d b = 2 := by
+    have hbT : b ∈ T := by rw [hTab]; simp
+    have hne0 : d b ≠ 0 := (Finset.mem_filter.mp hbT).2
+    rcases h_each b with h0 | hk_eq
+    · exact absurd h0 hne0
+    · omega
+  refine ⟨hk_eq2, a, b, hab', hda_eq2, hdb_eq2, fun c hca hcb => ?_⟩
+  by_contra hc_ne0
+  have hcT : c ∈ T := Finset.mem_filter.mpr ⟨Finset.mem_univ c, hc_ne0⟩
+  rw [hTab] at hcT
+  simp only [Finset.mem_insert, Finset.mem_singleton] at hcT
+  rcases hcT with rfl | rfl
+  · exact hca rfl
+  · exact hcb rfl
+
+/-- **Lemma 2.1 (Exact Equality Classification):**
+Under the hypotheses of `cross_module_nonedge_lower_bound` (`k ≥ 2`, `d a ≤ k`, at least two
+nonzero blocks), equality `2 * D * (D - 1) = (k + 1) * Lne` holds if and only if either:
+1. `D = k + 1` with exactly two nonzero blocks of sizes `(k, 1)`, or
+2. `k = 2`, `D = 4` with exactly two nonzero blocks of sizes `(2, 2)`. -/
+theorem cross_module_nonedge_eq_iff
+    {L k : ℕ} (hk : 2 ≤ k) (d : Fin L → ℕ)
+    (h_le : ∀ a, d a ≤ k)
+    (h_multi : ∃ a b, a ≠ b ∧ 0 < d a ∧ 0 < d b) :
+    let D := ∑ a : Fin L, d a
+    let Lne := D * D - ∑ a : Fin L, (d a) * (d a)
+    2 * D * (D - 1) = (k + 1) * Lne ↔
+      (∃ a b : Fin L, a ≠ b ∧ d a = k ∧ d b = 1 ∧ ∀ c, c ≠ a → c ≠ b → d c = 0) ∨
+      (k = 2 ∧ ∃ a b : Fin L, a ≠ b ∧ d a = 2 ∧ d b = 2 ∧ ∀ c, c ≠ a → c ≠ b → d c = 0) := by
+  dsimp only
+  constructor
+  · intro h_eq
+    by_cases hsmall : ∑ a : Fin L, d a ≤ k + 1
+    · exact Or.inl (cross_module_nonedge_eq_small hk d h_multi hsmall h_eq)
+    · exact Or.inr (cross_module_nonedge_eq_large hk d h_le h_multi (by omega) h_eq)
+  · rintro (⟨a, b, hab, hda, hdb, hrest⟩ | ⟨hk2, a, b, hab, hda, hdb, hrest⟩)
+    · have hD_eq : ∑ c : Fin L, d c = k + 1 := by
+        have h1 : ∑ c : Fin L, d c = ∑ c ∈ ({a, b} : Finset (Fin L)), d c := by
+          symm
+          refine Finset.sum_subset (Finset.subset_univ _) fun c _ hc => ?_
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hc
+          exact hrest c hc.1 hc.2
+        rw [h1, Finset.sum_pair hab, hda, hdb]
+      have hS2_eq : ∑ c : Fin L, d c * d c = k * k + 1 := by
+        have h1 : ∑ c : Fin L, d c * d c = ∑ c ∈ ({a, b} : Finset (Fin L)), d c * d c := by
+          symm
+          refine Finset.sum_subset (Finset.subset_univ _) fun c _ hc => ?_
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hc
+          rw [hrest c hc.1 hc.2]; simp
+        rw [h1, Finset.sum_pair hab, hda, hdb]
+      rw [hD_eq, hS2_eq]
+      have hsub : (k + 1) * (k + 1) - (k * k + 1) = 2 * k := by
+        zify [show k * k + 1 ≤ (k + 1) * (k + 1) by nlinarith]
+        ring
+      rw [hsub, Nat.add_sub_cancel]
+      ring
+    · subst hk2
+      have hD_eq : ∑ c : Fin L, d c = 4 := by
+        have h1 : ∑ c : Fin L, d c = ∑ c ∈ ({a, b} : Finset (Fin L)), d c := by
+          symm
+          refine Finset.sum_subset (Finset.subset_univ _) fun c _ hc => ?_
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hc
+          exact hrest c hc.1 hc.2
+        rw [h1, Finset.sum_pair hab, hda, hdb]
+      have hS2_eq : ∑ c : Fin L, d c * d c = 8 := by
+        have h1 : ∑ c : Fin L, d c * d c = ∑ c ∈ ({a, b} : Finset (Fin L)), d c * d c := by
+          symm
+          refine Finset.sum_subset (Finset.subset_univ _) fun c _ hc => ?_
+          simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hc
+          rw [hrest c hc.1 hc.2]; simp
+        rw [h1, Finset.sum_pair hab, hda, hdb]
+      rw [hD_eq, hS2_eq]
 
 /-! ### Non-Edge Count Identity on Disjoint Unions -/
 
