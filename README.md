@@ -1,6 +1,6 @@
 # Modular CTLN: Hierarchical and Modular Compositional Robustness
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25098631.svg)](https://doi.org/10.5281/zenodo.25098631)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25159803.svg)](https://doi.org/10.5281/zenodo.25159803)
 
 Companion Lean 4 (`v4.33.1` + Mathlib `v4.33.1`) formalization, pure-Python reproducible numerical benchmarks, datasets, standalone vector figures, and LaTeX manuscript for:
 
@@ -9,7 +9,7 @@ Companion Lean 4 (`v4.33.1` + Mathlib `v4.33.1`) formalization, pure-Python repr
 - **Manuscript (LaTeX source, current)**: [`Paper5_Modular_CTLN_v1.1.tex`](Paper5_Modular_CTLN_v1.1.tex)
 - **Manuscript (compiled PDF, current)**: [`Paper5_Modular_CTLN_v1.1.pdf`](Paper5_Modular_CTLN_v1.1.pdf) (9 pages; previous archive: [`v1.0.tex`](Paper5_Modular_CTLN_v1.0.tex) / [`v1.0.pdf`](Paper5_Modular_CTLN_v1.0.pdf))
 - **GitHub Repository**: [`https://github.com/liuweid95-hash/modular-ctln-robustness`](https://github.com/liuweid95-hash/modular-ctln-robustness) (Latest Release [`v1.1.0`](https://github.com/liuweid95-hash/modular-ctln-robustness/releases/tag/v1.1.0))
-- **Zenodo Archive**: Concept DOI (all versions) [`10.5281/zenodo.25098630`](https://doi.org/10.5281/zenodo.25098630) | `v1.0.0` Version DOI [`10.5281/zenodo.25098631`](https://doi.org/10.5281/zenodo.25098631)
+- **Zenodo Archive**: Version DOI (`v1.1.0`) [`10.5281/zenodo.25159803`](https://doi.org/10.5281/zenodo.25159803) | Concept DOI (all versions) [`10.5281/zenodo.25098630`](https://doi.org/10.5281/zenodo.25098630) | `v1.0.0` DOI [`10.5281/zenodo.25098631`](https://doi.org/10.5281/zenodo.25098631)
 
 ---
 
@@ -19,7 +19,7 @@ This repository maintains an explicit boundary between imported mathematical/lib
 
 - **Imported Foundations**:
   - CTLN weight-matrix model, legal parameter regime, and modular Disjoint Union / Cyclic Union architectures from Curto, Geneson, and Morrison (2019, 2024), Parmelee et al. (2022), and Londoño Álvarez, Morrison, and Curto (2026).
-  - Four verified Lean 4 foundation files reused from Paper 4 ([`ctln-perturbed-robustness`](https://github.com/liuweid95-hash/ctln-perturbed-robustness), Concept DOI [`10.5281/zenodo.25090478`](https://doi.org/10.5281/zenodo.25090478)) under [`ModularCTLN/PerturbedCTLN/`](ModularCTLN/PerturbedCTLN/) (3,346 lines): positive-stability algebra (`PosStable`), local clique survival radii (`clique_hurwitz_bound`, `clique_positivity_bound`, `clique_off_neuron_negativity`), Geneson's perturbed $c_2 > 0$ bridge, Wielandt's compact-simplex Collatz–Wielandt lower bound, and exact $C_3$ spectral-crossing witnesses.
+  - Four verified Lean 4 foundation files reused from Paper 4 ([`ctln-perturbed-robustness`](https://github.com/liuweid95-hash/ctln-perturbed-robustness), DOI [`10.5281/zenodo.25159806`](https://doi.org/10.5281/zenodo.25159806), Concept DOI [`10.5281/zenodo.25090478`](https://doi.org/10.5281/zenodo.25090478)) under [`ModularCTLN/PerturbedCTLN/`](ModularCTLN/PerturbedCTLN/) (3,346 lines): positive-stability algebra (`PosStable`), local clique survival radii (`clique_hurwitz_bound`, `clique_positivity_bound`, `clique_off_neuron_negativity`), Geneson's perturbed $c_2 > 0$ bridge, Wielandt's compact-simplex Collatz–Wielandt lower bound, and exact $C_3$ spectral-crossing witnesses.
   - Lean `v4.33.1` and Mathlib `v4.33.1` infrastructure (commit `0df444a360eaa60ab8c11dca51a86af692955474`).
 - **New Results Machine-Checked in Lean 4 ([`ModularCTLN/ModularCTLN/`](ModularCTLN/ModularCTLN/), 4,746 lines)**:
   - **Model 1 (Disjoint Union Memories)**: Tight cross-module non-edge bound $L_{\mathrm{ne}} \ge \frac{4}{k+1}\binom{d}{2}$ with complete equality classification (`cross_module_nonedge_lower_bound`, `cross_module_nonedge_eq_iff`), $L$-independent global exact-support robustness radius $\eta_{\mathrm{comp}}(k;\varepsilon,\delta)$ (`disjoint_union_global_robustness`), and closed-form optimal inhibition law $\delta_{\mathrm{opt}}(k,\varepsilon)$ (`disjoint_union_optimal_delta_eq`).
